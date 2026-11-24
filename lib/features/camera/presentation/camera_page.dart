@@ -469,7 +469,7 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
 
   /// 构建取景器主体
   Widget _buildCameraViewfinder() {
-    if (_isCameraInitialized && _cameraController != null) {
+    if (!_isSimulatedCamera && _isCameraInitialized && _cameraController != null) {
       return Center(
         child: AspectRatio(
           aspectRatio: 1 / _cameraController!.value.aspectRatio,

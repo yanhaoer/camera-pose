@@ -30,7 +30,7 @@ class EmptyPlaceholder extends StatelessWidget {
             Container(
               width: 72,
               height: 72,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppColors.lightPink,
                 shape: BoxShape.circle,
               ),

@@ -255,7 +255,7 @@ class ProfilePage extends ConsumerWidget {
       leading: Container(
         width: 36,
         height: 36,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppColors.lightPink,
           shape: BoxShape.circle,
         ),

@@ -249,7 +249,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                             width: 20,
                             height: 20,
                             margin: const EdgeInsets.only(right: 8, top: 1),
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               color: AppColors.lightPink,
                               shape: BoxShape.circle,
                             ),
