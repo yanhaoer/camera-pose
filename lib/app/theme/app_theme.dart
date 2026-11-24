@@ -3,18 +3,18 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
 
-/// 应用全局主题配置
+/// 应用全局主题配置（极简纯白底 + 黑色高对比）
 class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      primaryColor: AppColors.brandPink,
+      primaryColor: AppColors.brandDark,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.light(
-        primary: AppColors.brandPink,
-        onPrimary: AppColors.textPrimary,
-        secondary: AppColors.auxiliaryPurple,
+        primary: AppColors.brandDark,
+        onPrimary: Colors.white,
+        secondary: AppColors.stickerPink,
         onSecondary: AppColors.textPrimary,
         surface: AppColors.cardBackground,
         onSurface: AppColors.textPrimary,
@@ -24,9 +24,13 @@ class AppTheme {
         backgroundColor: AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: true,
+        centerTitle: false,
         iconTheme: IconThemeData(color: AppColors.textPrimary),
-        titleTextStyle: AppTextStyles.title,
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.dark,
@@ -44,8 +48,8 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: AppColors.brandPink,
-          foregroundColor: AppColors.textPrimary,
+          backgroundColor: AppColors.brandDark,
+          foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
@@ -57,7 +61,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           elevation: 0,
           foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.divider, width: 1.2),
+          side: const BorderSide(color: AppColors.borderLight, width: 1.0),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
@@ -67,7 +71,7 @@ class AppTheme {
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,
-        thickness: 1,
+        thickness: 0.8,
         space: 1,
       ),
       splashFactory: InkSparkle.splashFactory,
@@ -102,4 +106,3 @@ class AppTheme {
     );
   }
 }
-

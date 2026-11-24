@@ -3,14 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_text_styles.dart';
 import '../../../core/widgets/empty_placeholder.dart';
 import '../../../shared/providers/app_providers.dart';
-import 'widgets/banner_carousel.dart';
-import 'widgets/category_horizontal_list.dart';
+import 'widgets/popular_grid_section.dart';
+import 'widgets/recommend_feed_section.dart';
+import 'widgets/shutter_brand_banner.dart';
 import 'widgets/waterfall_template_card.dart';
 
-/// 首页：今日灵感 Banner、热门分类、双列灵感推荐瀑布流、AI拍照入口
+/// 首页：完全对标韩系 SHUTTER 视觉语言的主页面
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -22,210 +22,151 @@ class _HomePageState extends ConsumerState<HomePage> {
   Future<void> _handleRefresh() async {
     ref.invalidate(templatesListProvider);
     ref.invalidate(categoriesProvider);
-    await Future.delayed(const Duration(milliseconds: 600));
+    await Future.delayed(const Duration(milliseconds: 400));
   }
 
   @override
   Widget build(BuildContext context) {
-    final categoriesAsync = ref.watch(categoriesProvider);
     final templatesAsync = ref.watch(templatesListProvider);
-    final selectedCategory = ref.watch(selectedCategoryProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: AppColors.brandPink,
-          backgroundColor: AppColors.cardBackground,
+          color: AppColors.brandDark,
+          backgroundColor: Colors.white,
           onRefresh: _handleRefresh,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
             slivers: [
-              // 顶部自定义品牌 Header
+              // 1. 顶部 Header：左侧 SHUTTER 品牌，右侧搜索、菜单、收藏图标
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // 品牌 Logo 与问候
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  margin: const EdgeInsets.only(right: 6),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.brandPink,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const Text(
-                                  '拍得好看',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ],
+                      // 左侧品牌名称 (SHUTTER / 셔터)
+                      const Row(
+                        children: [
+                          Text(
+                            'SHUTTER',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.6,
                             ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              '今天也想拍点好看的 ✨',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            '셔터',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
 
-                      // AI拍照助手快捷入口
-                      GestureDetector(
-                        onTap: () => context.push('/ai-assistant'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.lightPink,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.brandPink.withOpacity(0.4)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_awesome,
-                                size: 14,
-                                color: AppColors.textPrimary,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'AI 助手',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-
-                      // 搜索入口
-                      GestureDetector(
-                        onTap: () => context.push('/template-search'),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.cardBackground,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.divider),
-                          ),
-                          child: const Icon(
-                            Icons.search_rounded,
-                            size: 20,
+                      // 右侧功能图标三联：搜索、分类抽屉、灵感袋
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.search_rounded, size: 23),
                             color: AppColors.textPrimary,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => context.push('/template-search'),
                           ),
-                        ),
+                          IconButton(
+                            icon: const Icon(Icons.notes_rounded, size: 23),
+                            color: AppColors.textPrimary,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => context.go('/discover'),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.bookmark_border_rounded, size: 23),
+                            color: AppColors.textPrimary,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => context.go('/favorites'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ),
 
-              // 今日灵感 Banner 轮播
+              // 2. 标志性主视觉 Banner（ABOUT SHUTTER + 彩色贴纸徽章）
+              SliverToBoxAdapter(
+                child: ShutterBrandBanner(
+                  onTap: () => context.push('/ai-assistant'),
+                ),
+              ),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+
+              // 3. 近期热门灵感板块（요즘 인기있는 - 3x2 六宫格与筛选胶囊）
+              templatesAsync.when(
+                data: (list) => SliverToBoxAdapter(
+                  child: PopularGridSection(
+                    templates: list,
+                    onTemplateTap: (t) => context.push('/template/${t.id}'),
+                    onViewMore: () => context.go('/discover'),
+                  ),
+                ),
+                loading: () => const SliverToBoxAdapter(
+                  child: SizedBox(height: 240),
+                ),
+                error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+              ),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 28)),
+
+              // 4. 精选推荐板块（추천 - 横向卡片流与右侧圆形加号）
               templatesAsync.when(
                 data: (list) {
-                  final bannerList = list.take(3).toList();
+                  final recommendList = list.reversed.toList();
                   return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: BannerCarousel(
-                        bannerTemplates: bannerList,
-                        onBannerTap: (t) => context.push('/template/${t.id}'),
-                      ),
+                    child: RecommendFeedSection(
+                      templates: recommendList,
+                      onTemplateTap: (t) => context.push('/template/${t.id}'),
+                      onAddTap: () => context.push('/camera'),
                     ),
                   );
                 },
-                loading: () => const SliverToBoxAdapter(
-                  child: SizedBox(height: 180),
-                ),
+                loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
                 error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
 
-              // 分类横向选择栏
-              categoriesAsync.when(
-                data: (cats) => SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: CategoryHorizontalList(
-                      categories: cats,
-                      selectedCategoryId: selectedCategory,
-                      onSelectCategory: (id) {
-                        ref.read(selectedCategoryProvider.notifier).state = id;
-                      },
+              const SliverToBoxAdapter(child: SizedBox(height: 28)),
+
+              // 5. 更多灵感双列瀑布流
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text(
+                    '全部灵感',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ),
-                loading: () => const SliverToBoxAdapter(child: SizedBox(height: 40)),
-                error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
 
-              // Section 标题：精选跟拍灵感
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        '为你推荐',
-                        style: AppTextStyles.title,
-                      ),
-                      GestureDetector(
-                        onTap: () => context.go('/discover'),
-                        child: const Row(
-                          children: [
-                            Text(
-                              '查看全部',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 16,
-                              color: AppColors.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 瀑布流模板列表
               templatesAsync.when(
                 data: (list) {
                   if (list.isEmpty) {
                     return SliverToBoxAdapter(
                       child: EmptyPlaceholder(
-                        title: '暂无对应分类灵感',
-                        subtitle: '去发现页看看其他精选姿势吧',
+                        title: '暂无灵感模板',
                         buttonText: '去发现',
                         onButtonPressed: () => context.go('/discover'),
                       ),
@@ -239,7 +180,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         crossAxisCount: 2,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 0.62,
+                        childAspectRatio: 0.65,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -261,25 +202,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                 loading: () => const SliverToBoxAdapter(
                   child: Center(
                     child: Padding(
-                      padding: EdgeInsets.all(40),
-                      child: CircularProgressIndicator(color: AppColors.brandPink),
+                      padding: EdgeInsets.all(30),
+                      child: CircularProgressIndicator(color: AppColors.brandDark),
                     ),
                   ),
                 ),
                 error: (e, _) => SliverToBoxAdapter(
-                  child: EmptyPlaceholder(
-                    title: '加载失败',
-                    subtitle: e.toString(),
-                    buttonText: '重试',
-                    onButtonPressed: () => ref.refresh(templatesListProvider),
-                  ),
+                  child: Center(child: Text('加载错误: $e')),
                 ),
               ),
 
-              // 底部安全留白
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 24),
-              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 36)),
             ],
           ),
         ),
@@ -287,4 +220,3 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 }
-

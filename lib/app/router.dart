@@ -31,21 +31,21 @@ final GoRouter appRouter = GoRouter(
       },
       routes: [
         GoRoute(
-          path: '/home',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: HomePage(),
-          ),
-        ),
-        GoRoute(
           path: '/discover',
           pageBuilder: (context, state) => const NoTransitionPage(
             child: DiscoverPage(),
           ),
         ),
         GoRoute(
-          path: '/favorites',
+          path: '/home',
           pageBuilder: (context, state) => const NoTransitionPage(
-            child: FavoritesPage(),
+            child: HomePage(),
+          ),
+        ),
+        GoRoute(
+          path: '/album',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: AlbumPage(),
           ),
         ),
         GoRoute(
@@ -71,6 +71,11 @@ final GoRouter appRouter = GoRouter(
           templateTitle: templateTitle,
         );
       },
+    ),
+    GoRoute(
+      path: '/favorites',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const FavoritesPage(),
     ),
     GoRoute(
       path: '/template/:id',
@@ -101,11 +106,6 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     GoRoute(
-      path: '/album',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const AlbumPage(),
-    ),
-    GoRoute(
       path: '/profile/edit',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const ProfileEditPage(),
@@ -123,7 +123,8 @@ final GoRouter appRouter = GoRouter(
   ],
 );
 
-/// 主导航脚手架，包含中间突出拍照按钮与精致日韩系圆角导航栏
+/// 主导航脚手架：对标 SHUTTER 5 Tab 极简轻量线性导航栏
+/// [0: 매거진 / 灵感集]  [1: 셔터 / 跟拍相机]  [2: 홈 / 首页]  [3: 최근 본 / 照片日记]  [4: 마이 / 个人中心]
 class MainScaffoldShell extends StatelessWidget {
   final Widget child;
 
@@ -131,27 +132,27 @@ class MainScaffoldShell extends StatelessWidget {
 
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
-    if (location.startsWith('/home')) return 0;
-    if (location.startsWith('/discover')) return 1;
-    if (location.startsWith('/favorites')) return 3;
+    if (location.startsWith('/discover')) return 0;
+    if (location.startsWith('/camera')) return 1;
+    if (location.startsWith('/home')) return 2;
+    if (location.startsWith('/album')) return 3;
     if (location.startsWith('/profile')) return 4;
-    return 0;
+    return 2; // 默认首页
   }
 
   void _onItemTapped(int index, BuildContext context) {
     switch (index) {
       case 0:
-        context.go('/home');
-        break;
-      case 1:
         context.go('/discover');
         break;
-      case 2:
-        // 中间拍照按钮
+      case 1:
         context.push('/camera');
         break;
+      case 2:
+        context.go('/home');
+        break;
       case 3:
-        context.go('/favorites');
+        context.go('/album');
         break;
       case 4:
         context.go('/profile');
@@ -166,49 +167,53 @@ class MainScaffoldShell extends StatelessWidget {
     return Scaffold(
       body: child,
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(
+            top: BorderSide(color: AppColors.divider, width: 0.8),
+          ),
         ),
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 64,
+            height: 56,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildNavItem(
                   context,
                   index: 0,
                   isSelected: selectedIndex == 0,
-                  icon: Icons.cottage_outlined,
-                  selectedIcon: Icons.cottage_rounded,
-                  label: '首页',
+                  icon: Icons.menu_book_outlined,
+                  selectedIcon: Icons.menu_book_rounded,
+                  label: '灵感集',
+                  subLabel: '매거진',
                 ),
                 _buildNavItem(
                   context,
                   index: 1,
                   isSelected: selectedIndex == 1,
-                  icon: Icons.explore_outlined,
-                  selectedIcon: Icons.explore_rounded,
-                  label: '发现',
+                  icon: Icons.camera_alt_outlined,
+                  selectedIcon: Icons.camera_alt_rounded,
+                  label: '跟拍',
+                  subLabel: '셔터',
                 ),
-                // 中间突出拍摄按钮
-                _buildCenterCameraButton(context),
+                _buildNavItem(
+                  context,
+                  index: 2,
+                  isSelected: selectedIndex == 2,
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: '首页',
+                  subLabel: '홈',
+                ),
                 _buildNavItem(
                   context,
                   index: 3,
                   isSelected: selectedIndex == 3,
-                  icon: Icons.favorite_border_rounded,
-                  selectedIcon: Icons.favorite_rounded,
-                  label: '收藏',
+                  icon: Icons.history_rounded,
+                  selectedIcon: Icons.history_toggle_off_rounded,
+                  label: '日记',
+                  subLabel: '최근 본',
                 ),
                 _buildNavItem(
                   context,
@@ -217,6 +222,7 @@ class MainScaffoldShell extends StatelessWidget {
                   icon: Icons.person_outline_rounded,
                   selectedIcon: Icons.person_rounded,
                   label: '我的',
+                  subLabel: '마이',
                 ),
               ],
             ),
@@ -233,28 +239,31 @@ class MainScaffoldShell extends StatelessWidget {
     required IconData icon,
     required IconData selectedIcon,
     required String label,
+    required String subLabel,
   }) {
-    final color = isSelected ? AppColors.textPrimary : AppColors.textSecondary;
+    final color = isSelected ? AppColors.textPrimary : AppColors.textMuted;
 
     return Expanded(
       child: InkWell(
         onTap: () => _onItemTapped(index, context),
-        borderRadius: BorderRadius.circular(16),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               isSelected ? selectedIcon : icon,
-              size: 22,
+              size: 21,
               color: color,
             ),
             const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                fontSize: 10,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: color,
+                height: 1.1,
               ),
             ),
           ],
@@ -262,34 +271,4 @@ class MainScaffoldShell extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildCenterCameraButton(BuildContext context) {
-    return GestureDetector(
-      onTap: () => _onItemTapped(2, context),
-      child: Container(
-        width: 52,
-        height: 52,
-        margin: const EdgeInsets.only(bottom: 6),
-        decoration: BoxDecoration(
-          color: AppColors.brandPink,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandPink.withOpacity(0.5),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: const Center(
-          child: Icon(
-            Icons.camera_alt_rounded,
-            color: AppColors.textPrimary,
-            size: 26,
-          ),
-        ),
-      ),
-    );
-  }
 }
-
