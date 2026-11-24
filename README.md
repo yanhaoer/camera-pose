@@ -110,13 +110,13 @@ pai_de_haokan/
 ### 1. 推荐工作区设置
 请在 IDE 中将项目根目录设置为：
 ```bash
-/home/yhe/.gemini/antigravity/scratch/pai_de_haokan
+/home/yhe/workplace/camera-pose
 ```
 
 ### 2. 获取依赖与分析
 进入项目根目录执行：
 ```bash
-cd /home/yhe/.gemini/antigravity/scratch/pai_de_haokan
+cd /home/yhe/workplace/camera-pose
 flutter pub get
 flutter analyze
 ```
