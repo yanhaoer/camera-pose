@@ -10,11 +10,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/color_matrix_filters.dart';
+import '../../../core/widgets/network_image_with_fallback.dart';
+import '../../../shared/data/mock_data.dart';
 import 'widgets/camera_control_bar.dart';
 import 'widgets/grid_lines_painter.dart';
 import 'widgets/overlay_guide_view.dart';
 
-/// 跟拍相机核心页面：相机实时预览、透明参考图叠图、手势微调、构图辅助线与快门拍摄
+/// 跟拍相机核心页面：对标 AI 摄影界面（顶部 AI 摄影胶囊、左上角参考图 PiP、右侧竖向工具栏、轮廓/人像双模、变焦与快门）
 class CameraPage extends StatefulWidget {
   final String? initialReferenceUrl;
   final String? templateId;
@@ -43,15 +46,23 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
   // 参考图与叠图状态
   final GlobalKey<OverlayGuideViewState> _guideKey = GlobalKey<OverlayGuideViewState>();
   String? _currentReferenceUrl;
-  double _guideOpacity = 0.45; // 默认 45% 透明度
+  String? _currentTemplateTitle;
+  String? _currentTemplateId;
+  double _guideOpacity = 0.45;
   bool _isGuideVisible = true;
+  bool _isContourMode = true; // true: 轮廓, false: 人像
 
-  // 辅助拍摄工具
+  // 辅助拍摄与右侧工具栏状态
+  bool _showAids = true;
   bool _showGrid = true;
-  bool _showCenter = true;
-  bool _showHorizon = true;
-  String _flashMode = 'off'; // 'off', 'auto', 'always'
-  int _timerSeconds = 0; // 0, 3, 5
+  bool _showTemplateAdjust = false;
+  bool _showFilterStrip = false;
+  bool _beautyOn = false;
+  String _selectedFilter = '自然原图';
+  double _selectedZoom = 1.0;
+
+  String _flashMode = 'off';
+  int _timerSeconds = 0;
   int _countdownRemaining = 0;
   Timer? _countdownTimer;
 
@@ -62,8 +73,9 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _currentReferenceUrl = widget.initialReferenceUrl ??
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80';
+    _currentReferenceUrl = widget.initialReferenceUrl ?? MockData.templates.first.referenceImageUrl;
+    _currentTemplateTitle = widget.templateTitle ?? MockData.templates.first.title;
+    _currentTemplateId = widget.templateId ?? MockData.templates.first.id;
     _initCamera();
   }
 
@@ -89,16 +101,14 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
     }
   }
 
-  /// 初始化摄像头
   Future<void> _initCamera() async {
     try {
-      // 检查/申请相机权限
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         final status = await Permission.camera.request();
         if (status.isDenied || status.isPermanentlyDenied) {
           setState(() {
             _isSimulatedCamera = true;
-            _cameraErrorMessage = '未授予相机权限，已切换为仿真预览模式';
+            _cameraErrorMessage = '未授予相机权限，已切换为仿真取景';
           });
           return;
         }
@@ -108,12 +118,11 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
       if (_availableCameras.isEmpty) {
         setState(() {
           _isSimulatedCamera = true;
-          _cameraErrorMessage = '未检测到可用物理相机（处于模拟器或无硬件环境），已开启仿真取景';
+          _cameraErrorMessage = '未检测到物理相机，已开启仿真取景模式';
         });
         return;
       }
 
-      // 默认使用后置摄像头
       _selectedCameraIndex = _availableCameras.indexWhere(
         (cam) => cam.lensDirection == CameraLensDirection.back,
       );
@@ -122,10 +131,12 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
       await _setupCameraController(_availableCameras[_selectedCameraIndex]);
     } catch (e) {
       debugPrint('相机初始化异常: $e');
-      setState(() {
-        _isSimulatedCamera = true;
-        _cameraErrorMessage = '相机硬件调用受限，已切换为高仿真预览模式体验所有交互';
-      });
+      if (mounted) {
+        setState(() {
+          _isSimulatedCamera = true;
+          _cameraErrorMessage = '仿真取景模式';
+        });
+      }
     }
   }
 
@@ -162,12 +173,11 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
     }
   }
 
-  /// 翻转切换前后摄像头
   Future<void> _flipCamera() async {
     if (_availableCameras.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('已切换前后镜头方向（仿真）'),
+          content: Text('已切换前后镜头（仿真）'),
           duration: Duration(milliseconds: 800),
           behavior: SnackBarBehavior.floating,
         ),
@@ -179,7 +189,6 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
     await _setupCameraController(_availableCameras[_selectedCameraIndex]);
   }
 
-  /// 切换闪光灯
   Future<void> _toggleFlash() async {
     String nextMode;
     FlashMode targetFlashMode;
@@ -195,9 +204,7 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
       targetFlashMode = FlashMode.off;
     }
 
-    setState(() {
-      _flashMode = nextMode;
-    });
+    setState(() => _flashMode = nextMode);
 
     try {
       if (_cameraController != null && _cameraController!.value.isInitialized) {
@@ -206,7 +213,6 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  /// 切换倒计时模式 (0s -> 3s -> 5s -> 0s)
   void _toggleTimer() {
     setState(() {
       if (_timerSeconds == 0) {
@@ -219,16 +225,15 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
     });
   }
 
-  /// 切换网格与辅助线
-  void _toggleGrid() {
-    setState(() {
-      _showGrid = !_showGrid;
-      _showCenter = _showGrid;
-      _showHorizon = _showGrid;
-    });
+  Future<void> _setZoom(double zoom) async {
+    setState(() => _selectedZoom = zoom);
+    try {
+      if (_cameraController != null && _cameraController!.value.isInitialized) {
+        await _cameraController!.setZoomLevel(zoom.clamp(1.0, 4.0));
+      }
+    } catch (_) {}
   }
 
-  /// 从相册导入自定义参考图
   Future<void> _pickCustomImage() async {
     final picker = ImagePicker();
     try {
@@ -236,43 +241,127 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
       if (image != null) {
         setState(() {
           _currentReferenceUrl = image.path;
+          _currentTemplateTitle = '自定义参考图';
           _isGuideVisible = true;
+          _isContourMode = false;
         });
         _guideKey.currentState?.resetTransform();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('已导入自定义参考图 ✨'),
-              duration: Duration(seconds: 1),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
       }
     } catch (e) {
       debugPrint('相册选择失败: $e');
     }
   }
 
-  /// 拍照操作（包含倒计时动画与照片路径生成）
+  /// 打开姿势库底部弹窗
+  void _showPoseLibrarySheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1A1A1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      '选择姿势模板',
+                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _pickCustomImage();
+                      },
+                      icon: const Icon(Icons.add_photo_alternate_outlined, color: Color(0xFFE8C96B), size: 18),
+                      label: const Text('从相册导入', style: TextStyle(color: Color(0xFFE8C96B), fontSize: 12)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 140,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: MockData.templates.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (_, index) {
+                      final tpl = MockData.templates[index];
+                      final isSelected = tpl.id == _currentTemplateId;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _currentReferenceUrl = tpl.referenceImageUrl;
+                            _currentTemplateTitle = tpl.title;
+                            _currentTemplateId = tpl.id;
+                            _isGuideVisible = true;
+                          });
+                          _guideKey.currentState?.resetTransform();
+                          Navigator.pop(ctx);
+                        },
+                        child: Container(
+                          width: 96,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected ? const Color(0xFFE8C96B) : Colors.white24,
+                              width: isSelected ? 2 : 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              NetworkImageWithFallback(imageUrl: tpl.coverUrl, fit: BoxFit.cover),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                  color: Colors.black.withOpacity(0.6),
+                                  child: Text(
+                                    tpl.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 10),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 拍照操作
   Future<void> _takePhoto() async {
     if (_isTakingPhoto) return;
 
     if (_timerSeconds > 0) {
-      setState(() {
-        _countdownRemaining = _timerSeconds;
-      });
-
+      setState(() => _countdownRemaining = _timerSeconds);
       _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (_countdownRemaining > 1) {
-          setState(() {
-            _countdownRemaining--;
-          });
+          setState(() => _countdownRemaining--);
         } else {
           timer.cancel();
-          setState(() {
-            _countdownRemaining = 0;
-          });
+          setState(() => _countdownRemaining = 0);
           _executeCapture();
         }
       });
@@ -282,18 +371,14 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
   }
 
   Future<void> _executeCapture() async {
-    setState(() {
-      _isTakingPhoto = true;
-    });
+    setState(() => _isTakingPhoto = true);
 
     try {
       String capturedPath;
-
       if (_isCameraInitialized && _cameraController != null) {
         final xfile = await _cameraController!.takePicture();
         capturedPath = xfile.path;
       } else {
-        // 仿真环境：生成一张高清仿真照片文件
         capturedPath = await _generateSimulatedCapturedPhoto();
       }
 
@@ -302,8 +387,8 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
           '/result',
           extra: {
             'photoPath': capturedPath,
-            'templateTitle': widget.templateTitle ?? '拍得好看跟拍',
-            'templateId': widget.templateId,
+            'templateTitle': _currentTemplateTitle ?? 'AI 摄影跟拍',
+            'templateId': _currentTemplateId,
           },
         );
       }
@@ -316,19 +401,15 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isTakingPhoto = false;
-        });
+        setState(() => _isTakingPhoto = false);
       }
     }
   }
 
-  /// 生成仿真拍摄照片（当硬件相机不可用时确保流程100%连贯可测）
   Future<String> _generateSimulatedCapturedPhoto() async {
     final tempDir = await getTemporaryDirectory();
     final file = File('${tempDir.path}/captured_${DateTime.now().millisecondsSinceEpoch}.jpg');
 
-    // 绘制一张温润色调的仿真照片
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 1080, 1440));
     final bgPaint = Paint()..color = const Color(0xFFF4ECE4);
@@ -341,7 +422,7 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
 
     final textPainter = TextPainter(
       text: const TextSpan(
-        text: '拍得好看 · 实景跟拍记录\nShot with Live Guide View',
+        text: '拍得好看 · AI 摄影跟拍记录\nShot with Live Guide View',
         style: TextStyle(
           color: Color(0xFF4A4441),
           fontSize: 36,
@@ -365,170 +446,247 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveFilter = _beautyOn && _selectedFilter == '自然原图' ? '日系清新' : _selectedFilter;
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 1. 底层：相机画面或仿真取景器
-            _buildCameraViewfinder(),
-
-            // 2. 构图辅助网格与水平线
-            if (_showGrid)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: GridLinesPainter(
-                      showRuleOfThirds: _showGrid,
-                      showCenterCrosshair: _showCenter,
-                      showHorizonLevel: _showHorizon,
-                    ),
-                  ),
-                ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 底层取景器（支持实时滤镜渲染）
+              ColorFiltered(
+                colorFilter: ColorMatrixFilters.getColorFilter(effectiveFilter),
+                child: _buildCameraViewfinder(),
               ),
 
-            // 3. 核心：透明参考图叠加手势交互层
-            OverlayGuideView(
-              key: _guideKey,
-              referenceImageUrl: _currentReferenceUrl,
-              opacity: _guideOpacity,
-              isVisible: _isGuideVisible,
-              onResetTransform: () => _guideKey.currentState?.resetTransform(),
-            ),
-
-            // 4. 倒计时大字幕浮层 (3, 2, 1)
-            if (_countdownRemaining > 0)
-              Center(
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$_countdownRemaining',
-                      style: const TextStyle(
-                        fontSize: 64,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.brandPink,
+              // 2. 构图辅助网格与水平线
+              if (_showGrid)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: GridLinesPainter(
+                        showRuleOfThirds: _showGrid,
+                        showCenterCrosshair: _showAids,
+                        showHorizonLevel: _showAids,
                       ),
                     ),
                   ),
                 ),
+
+              // 3. 中央可手势调整的参考轮廓 / 半透明人像叠加
+              OverlayGuideView(
+                key: _guideKey,
+                referenceImageUrl: _currentReferenceUrl,
+                opacity: _guideOpacity,
+                isVisible: _isGuideVisible,
+                isContourMode: _isContourMode,
+                onResetTransform: () => _guideKey.currentState?.resetTransform(),
               ),
 
-            // 5. 顶部操作栏
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: CameraTopBar(
-                onBack: () => context.pop(),
-                onToggleFlash: _toggleFlash,
-                flashMode: _flashMode,
-                onToggleTimer: _toggleTimer,
-                timerSeconds: _timerSeconds,
-                onToggleGrid: _toggleGrid,
-                isGridOn: _showGrid,
-                onPickCustomImage: _pickCustomImage,
-              ),
-            ),
+              // 4. 倒计时大字幕浮层
+              if (_countdownRemaining > 0)
+                Center(
+                  child: Container(
+                    width: 110,
+                    height: 110,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.55),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$_countdownRemaining',
+                        style: const TextStyle(
+                          fontSize: 58,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFE8C96B),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
 
-            // 6. 底部控制栏（快门、翻转、透明度滑杆、重置）
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: CameraBottomControls(
-                onShutter: _takePhoto,
-                onFlipCamera: _flipCamera,
-                onResetGuide: () => _guideKey.currentState?.resetTransform(),
-                onToggleGuideVisibility: () {
-                  setState(() {
-                    _isGuideVisible = !_isGuideVisible;
-                  });
-                },
-                isGuideVisible: _isGuideVisible,
-                guideOpacity: _guideOpacity,
-                onOpacityChanged: (val) {
-                  setState(() {
-                    _guideOpacity = val;
-                  });
-                },
-                isTakingPhoto: _isTakingPhoto,
+              // 5. 顶部栏：关闭按钮 + 居中「AI 摄影」胶囊
+              Positioned(
+                top: 12,
+                left: 16,
+                right: 16,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: GestureDetector(
+                        onTap: () => context.pop(),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.32),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => context.push('/ai-assistant'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.45),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.white.withOpacity(0.16)),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.center_focus_strong_outlined, color: Colors.white, size: 15),
+                            SizedBox(width: 5),
+                            Text(
+                              'AI 摄影',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+
+              // 6. 左上角参考图画中画浮窗 (PiP)
+              Positioned(
+                top: 62,
+                left: 14,
+                child: ReferencePipCard(
+                  imageUrl: _currentReferenceUrl,
+                  onTap: _showPoseLibrarySheet,
+                ),
+              ),
+
+              // 7. 右侧竖向工具栏
+              Positioned(
+                top: 14,
+                right: 10,
+                child: CameraRightSidebar(
+                  timerSeconds: _timerSeconds,
+                  showAids: _showAids,
+                  showGrid: _showGrid,
+                  showTemplateAdjust: _showTemplateAdjust,
+                  showFilterStrip: _showFilterStrip,
+                  beautyOn: _beautyOn,
+                  flashMode: _flashMode,
+                  onTapHelpShoot: _toggleTimer,
+                  onTapAids: () => setState(() => _showAids = !_showAids),
+                  onTapComposition: () => setState(() => _showGrid = !_showGrid),
+                  onTapAdjustTemplate: () {
+                    setState(() {
+                      _showTemplateAdjust = !_showTemplateAdjust;
+                      if (_showTemplateAdjust) _showFilterStrip = false;
+                    });
+                  },
+                  onTapFilter: () {
+                    setState(() {
+                      _showFilterStrip = !_showFilterStrip;
+                      if (_showFilterStrip) _showTemplateAdjust = false;
+                    });
+                  },
+                  onTapBeauty: () => setState(() => _beautyOn = !_beautyOn),
+                  onTapMore: _toggleFlash,
+                ),
+              ),
+
+              // 8. 底部控制栈：变焦、姿势库/快门/姿势推荐、轮廓|人像切换
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: CameraBottomControls(
+                  selectedZoom: _selectedZoom,
+                  onZoomChanged: _setZoom,
+                  onShutter: _takePhoto,
+                  onOpenPoseLibrary: _showPoseLibrarySheet,
+                  onOpenPoseRecommend: () => context.push('/ai-assistant'),
+                  onFlipCamera: _flipCamera,
+                  onOpenGallery: () => context.push('/album'),
+                  isContourMode: _isContourMode,
+                  onModeChanged: (isContour) {
+                    setState(() {
+                      _isContourMode = isContour;
+                      _isGuideVisible = true;
+                    });
+                  },
+                  isTakingPhoto: _isTakingPhoto,
+                  showTemplateAdjust: _showTemplateAdjust,
+                  isGuideVisible: _isGuideVisible,
+                  guideOpacity: _guideOpacity,
+                  onToggleGuideVisibility: () => setState(() => _isGuideVisible = !_isGuideVisible),
+                  onOpacityChanged: (val) => setState(() => _guideOpacity = val),
+                  onResetGuide: () => _guideKey.currentState?.resetTransform(),
+                  showFilterStrip: _showFilterStrip,
+                  selectedFilter: _selectedFilter,
+                  onFilterSelected: (name) => setState(() => _selectedFilter = name),
+                  thumbnailUrl: _currentReferenceUrl,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// 构建取景器主体
   Widget _buildCameraViewfinder() {
     if (!_isSimulatedCamera && _isCameraInitialized && _cameraController != null) {
       return Center(
-        child: AspectRatio(
-          aspectRatio: 1 / _cameraController!.value.aspectRatio,
-          child: CameraPreview(_cameraController!),
+        child: Transform.scale(
+          scale: _selectedZoom,
+          child: AspectRatio(
+            aspectRatio: 1 / _cameraController!.value.aspectRatio,
+            child: CameraPreview(_cameraController!),
+          ),
         ),
       );
     }
 
-    // 仿真取景器背景（带有轻微动态渐变与镜头质感）
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1F1C1A),
-            Color(0xFF2C2825),
-            Color(0xFF141312),
-          ],
-        ),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white24),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.videocam_outlined, color: AppColors.brandPink, size: 16),
-                  SizedBox(width: 6),
-                  Text(
-                    '实时相机跟拍取景器',
-                    style: TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            if (_cameraErrorMessage != null) ...[
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Text(
-                  _cameraErrorMessage!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-              ),
+    // 仿真取景器（无物理摄像头时的沉浸式暖调景深背景）
+    return Transform.scale(
+      scale: _selectedZoom,
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF2B2823),
+              Color(0xFF3A352E),
+              Color(0xFF1A1816),
             ],
-          ],
+          ),
+        ),
+        child: Align(
+          alignment: const Alignment(0, 0.42),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.35),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              _cameraErrorMessage ?? '实时相机跟拍取景器',
+              style: const TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+          ),
         ),
       ),
     );
   }
 }
-

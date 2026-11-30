@@ -123,8 +123,7 @@ final GoRouter appRouter = GoRouter(
   ],
 );
 
-/// 主导航脚手架：对标 SHUTTER 5 Tab 极简轻量线性导航栏
-/// [0: 매거진 / 灵感集]  [1: 셔터 / 跟拍相机]  [2: 홈 / 首页]  [3: 최근 본 / 照片日记]  [4: 마이 / 个人中心]
+/// 主导航脚手架：精简 3 Tab 导航栏（首页 / 拍照 / 我的）
 class MainScaffoldShell extends StatelessWidget {
   final Widget child;
 
@@ -132,29 +131,20 @@ class MainScaffoldShell extends StatelessWidget {
 
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
-    if (location.startsWith('/discover')) return 0;
     if (location.startsWith('/camera')) return 1;
-    if (location.startsWith('/home')) return 2;
-    if (location.startsWith('/album')) return 3;
-    if (location.startsWith('/profile')) return 4;
-    return 2; // 默认首页
+    if (location.startsWith('/profile')) return 2;
+    return 0; // 默认首页
   }
 
   void _onItemTapped(int index, BuildContext context) {
     switch (index) {
       case 0:
-        context.go('/discover');
+        context.go('/home');
         break;
       case 1:
         context.push('/camera');
         break;
       case 2:
-        context.go('/home');
-        break;
-      case 3:
-        context.go('/album');
-        break;
-      case 4:
         context.go('/profile');
         break;
     }
@@ -176,17 +166,16 @@ class MainScaffoldShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 56,
+            height: 58,
             child: Row(
               children: [
                 _buildNavItem(
                   context,
                   index: 0,
                   isSelected: selectedIndex == 0,
-                  icon: Icons.menu_book_outlined,
-                  selectedIcon: Icons.menu_book_rounded,
-                  label: '灵感集',
-                  subLabel: '매거진',
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: '首页',
                 ),
                 _buildNavItem(
                   context,
@@ -194,35 +183,15 @@ class MainScaffoldShell extends StatelessWidget {
                   isSelected: selectedIndex == 1,
                   icon: Icons.camera_alt_outlined,
                   selectedIcon: Icons.camera_alt_rounded,
-                  label: '跟拍',
-                  subLabel: '셔터',
+                  label: '拍照',
                 ),
                 _buildNavItem(
                   context,
                   index: 2,
                   isSelected: selectedIndex == 2,
-                  icon: Icons.home_outlined,
-                  selectedIcon: Icons.home_rounded,
-                  label: '首页',
-                  subLabel: '홈',
-                ),
-                _buildNavItem(
-                  context,
-                  index: 3,
-                  isSelected: selectedIndex == 3,
-                  icon: Icons.history_rounded,
-                  selectedIcon: Icons.history_toggle_off_rounded,
-                  label: '日记',
-                  subLabel: '최근 본',
-                ),
-                _buildNavItem(
-                  context,
-                  index: 4,
-                  isSelected: selectedIndex == 4,
                   icon: Icons.person_outline_rounded,
                   selectedIcon: Icons.person_rounded,
                   label: '我的',
-                  subLabel: '마이',
                 ),
               ],
             ),
@@ -239,7 +208,6 @@ class MainScaffoldShell extends StatelessWidget {
     required IconData icon,
     required IconData selectedIcon,
     required String label,
-    required String subLabel,
   }) {
     final color = isSelected ? AppColors.textPrimary : AppColors.textMuted;
 
@@ -253,14 +221,14 @@ class MainScaffoldShell extends StatelessWidget {
           children: [
             Icon(
               isSelected ? selectedIcon : icon,
-              size: 21,
+              size: 22,
               color: color,
             ),
             const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: color,
                 height: 1.1,
