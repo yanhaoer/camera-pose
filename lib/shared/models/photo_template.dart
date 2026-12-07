@@ -12,6 +12,8 @@ class PhotoTemplate {
   final String scene;
   final String difficulty; // 如: "简单", "进阶", "大师"
   final String focalLength; // 如: "28mm 广角", "50mm 标准", "85mm 特写"
+  final String poseType; // 'standing', 'sitting', 'half_body', 'mirror', 'back_look', 'couple'
+  final String quickTip; // 相机内单行动作口诀提示
   final DateTime createdAt;
 
   const PhotoTemplate({
@@ -27,6 +29,8 @@ class PhotoTemplate {
     this.scene = "日常生活",
     this.difficulty = "简单",
     this.focalLength = "50mm",
+    this.poseType = "standing",
+    this.quickTip = "放松肩膀，身体微侧45度更显瘦",
     required this.createdAt,
   });
 
@@ -43,6 +47,8 @@ class PhotoTemplate {
     String? scene,
     String? difficulty,
     String? focalLength,
+    String? poseType,
+    String? quickTip,
     DateTime? createdAt,
   }) {
     return PhotoTemplate(
@@ -58,6 +64,8 @@ class PhotoTemplate {
       scene: scene ?? this.scene,
       difficulty: difficulty ?? this.difficulty,
       focalLength: focalLength ?? this.focalLength,
+      poseType: poseType ?? this.poseType,
+      quickTip: quickTip ?? this.quickTip,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -76,6 +84,8 @@ class PhotoTemplate {
       'scene': scene,
       'difficulty': difficulty,
       'focalLength': focalLength,
+      'poseType': poseType,
+      'quickTip': quickTip,
       'createdAt': createdAt.toIso8601String(),
     };
   }
@@ -100,10 +110,11 @@ class PhotoTemplate {
       scene: json['scene'] as String? ?? '日常生活',
       difficulty: json['difficulty'] as String? ?? '简单',
       focalLength: json['focalLength'] as String? ?? '50mm',
+      poseType: json['poseType'] as String? ?? 'standing',
+      quickTip: json['quickTip'] as String? ?? '放松肩膀，身体微侧45度更显瘦',
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'] as String)
           : DateTime.now(),
     );
   }
 }
-

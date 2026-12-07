@@ -110,13 +110,13 @@ class _HomePageState extends ConsumerState<HomePage> {
 
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
-              // 3. 近期热门灵感板块（요즘 인기있는 - 3x2 六宫格与筛选胶囊）
+              // 3. 近期热门灵感板块（芝士相机式标签筛选 + 3x2 六宫格）
               templatesAsync.when(
                 data: (list) => SliverToBoxAdapter(
                   child: PopularGridSection(
                     templates: list,
                     onTemplateTap: (t) => context.push('/template/${t.id}'),
-                    onViewMore: () => context.go('/discover'),
+                    onViewMore: () => context.push('/camera'),
                   ),
                 ),
                 loading: () => const SliverToBoxAdapter(

@@ -213,8 +213,10 @@ class CameraBottomControls extends StatelessWidget {
   // 弹出面板控制
   final bool showTemplateAdjust;
   final bool isGuideVisible;
+  final bool isMirrored;
   final double guideOpacity;
   final VoidCallback onToggleGuideVisibility;
+  final VoidCallback onToggleMirror;
   final ValueChanged<double> onOpacityChanged;
   final VoidCallback onResetGuide;
 
@@ -237,8 +239,10 @@ class CameraBottomControls extends StatelessWidget {
     this.isTakingPhoto = false,
     this.showTemplateAdjust = false,
     required this.isGuideVisible,
+    this.isMirrored = false,
     required this.guideOpacity,
     required this.onToggleGuideVisibility,
+    required this.onToggleMirror,
     required this.onOpacityChanged,
     required this.onResetGuide,
     this.showFilterStrip = false,
@@ -439,6 +443,35 @@ class CameraBottomControls extends StatelessWidget {
               ),
             ),
           ),
+          GestureDetector(
+            onTap: onToggleMirror,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: isMirrored ? const Color(0xFFE8C96B).withOpacity(0.25) : Colors.white12,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.flip_rounded,
+                    size: 14,
+                    color: isMirrored ? const Color(0xFFE8C96B) : Colors.white70,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    '镜像',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isMirrored ? const Color(0xFFE8C96B) : Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           GestureDetector(
             onTap: onResetGuide,
             child: const Text(

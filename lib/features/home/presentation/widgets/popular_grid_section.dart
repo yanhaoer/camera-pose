@@ -4,7 +4,7 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/widgets/network_image_with_fallback.dart';
 import '../../../../shared/models/photo_template.dart';
 
-/// 近期热门灵感板块（对应参考图中「요즘 인기있는」3x2 经典六宫格与标签筛选）
+/// 芝士相机风格：近期热门灵感板块（真实标签筛选 + 3x2 经典六宫格 + 动作口诀角标）
 class PopularGridSection extends StatefulWidget {
   final List<PhotoTemplate> templates;
   final Function(PhotoTemplate) onTemplateTap;
@@ -24,37 +24,40 @@ class PopularGridSection extends StatefulWidget {
 class _PopularGridSectionState extends State<PopularGridSection> {
   int _selectedTagIndex = 0;
 
-  final List<String> _tags = [
-    '#日常妆造',
-    '#咖啡打卡',
-    '#窗边光影',
-    '#复古胶片',
-    '#一人旅行',
-    '#街头穿搭',
+  final List<Map<String, String>> _tags = [
+    {'label': '#全部热门', 'keyword': ''},
+    {'label': '#松弛感', 'keyword': '松弛感'},
+    {'label': '#不露脸', 'keyword': '不露脸'},
+    {'label': '#咖啡馆', 'keyword': '咖啡馆'},
+    {'label': '#显瘦全身', 'keyword': '显瘦全身'},
+    {'label': '#对镜自拍', 'keyword': '对镜自拍'},
+    {'label': '#复古胶片', 'keyword': '复古胶片'},
   ];
 
-  // 六宫格对应的作者昵称角标
-  final List<String> _authorBadges = [
-    'hasoyoung',
-    'chloe_z',
-    '小林同学',
-    '夏目日常',
-    'wukang_walk',
-    'ne_rimu',
-  ];
+  // 六宫格对应的场景/难度角标
+  List<PhotoTemplate> _getFilteredTemplates() {
+    final kw = _tags[_selectedTagIndex]['keyword']!;
+    if (kw.isEmpty) return widget.templates.take(6).toList();
+    final matched = widget.templates.where((t) {
+      return t.tags.any((tag) => tag.contains(kw)) ||
+          t.title.contains(kw) ||
+          t.description.contains(kw);
+    }).toList();
+    return (matched.isNotEmpty ? matched : widget.templates).take(6).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final displayTemplates = widget.templates.take(6).toList();
+    final displayTemplates = _getFilteredTemplates();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 章节标题：요즘 인기있는 / 近期热门
+        // 章节标题
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            '近期热门',
+            '近期热门姿势',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -94,7 +97,7 @@ class _PopularGridSectionState extends State<PopularGridSection> {
                   ),
                   child: Center(
                     child: Text(
-                      _tags[index],
+                      _tags[index]['label']!,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
@@ -125,7 +128,7 @@ class _PopularGridSectionState extends State<PopularGridSection> {
             itemCount: displayTemplates.length,
             itemBuilder: (context, index) {
               final template = displayTemplates[index];
-              final author = index < _authorBadges.length ? _authorBadges[index] : 'creator';
+              final badge = template.tags.isNotEmpty ? template.tags.first : template.scene;
 
               return GestureDetector(
                 onTap: () => widget.onTemplateTap(template),
@@ -157,13 +160,13 @@ class _PopularGridSectionState extends State<PopularGridSection> {
                           ),
                         ),
                       ),
-                      // 左下角作者半透明纯白小字标签
+                      // 左下角标签/场景角标
                       Positioned(
                         left: 8,
                         bottom: 6,
                         right: 4,
                         child: Text(
-                          author,
+                          badge,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.photoAuthorBadge,
@@ -179,7 +182,7 @@ class _PopularGridSectionState extends State<PopularGridSection> {
 
         const SizedBox(height: 18),
 
-        // 底部居中胶囊按钮：#日常妆造 查看更多 >
+        // 底部居中胶囊按钮
         Center(
           child: GestureDetector(
             onTap: widget.onViewMore,
@@ -194,7 +197,7 @@ class _PopularGridSectionState extends State<PopularGridSection> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '${_tags[_selectedTagIndex]} 查看更多',
+                    '${_tags[_selectedTagIndex]['label']} 马上跟拍',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -216,4 +219,3 @@ class _PopularGridSectionState extends State<PopularGridSection> {
     );
   }
 }
-
