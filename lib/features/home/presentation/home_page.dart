@@ -49,31 +49,34 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // 左侧品牌名称 (SHUTTER / 셔터)
+                      // 左侧品牌名称 (SHUTTER 拍得好看)
                       const Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
                             'SHUTTER',
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 21,
                               fontWeight: FontWeight.w900,
                               color: AppColors.textPrimary,
                               letterSpacing: -0.6,
                             ),
                           ),
-                          SizedBox(width: 4),
+                          SizedBox(width: 6),
                           Text(
-                            '셔터',
+                            '拍得好看',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.2,
                             ),
                           ),
                         ],
                       ),
 
-                      // 右侧功能图标三联：搜索、分类抽屉、灵感袋
+                      // 右侧极简双图标：搜索、收藏灵感袋
                       Row(
                         children: [
                           IconButton(
@@ -83,16 +86,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                             onPressed: () => context.push('/template-search'),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.notes_rounded, size: 23),
-                            color: AppColors.textPrimary,
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => context.go('/discover'),
-                          ),
-                          IconButton(
                             icon: const Icon(Icons.bookmark_border_rounded, size: 23),
                             color: AppColors.textPrimary,
                             visualDensity: VisualDensity.compact,
-                            onPressed: () => context.go('/favorites'),
+                            onPressed: () => context.push('/favorites'),
                           ),
                         ],
                       ),

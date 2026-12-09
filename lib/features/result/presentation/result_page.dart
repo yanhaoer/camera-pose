@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,10 +94,21 @@ class _ResultPageState extends ConsumerState<ResultPage> {
     }
   }
 
+  bool _isLocalDiskFile(String path) {
+    if (kIsWeb) return false;
+    if (path.startsWith('http://') ||
+        path.startsWith('https://') ||
+        path.startsWith('blob:') ||
+        path.startsWith('data:')) {
+      return false;
+    }
+    return File(path).existsSync();
+  }
+
   /// 调用系统分享
   Future<void> _handleShare() async {
     try {
-      final isLocal = File(widget.photoPath).existsSync();
+      final isLocal = _isLocalDiskFile(widget.photoPath);
       if (isLocal) {
         await Share.shareXFiles(
           [XFile(widget.photoPath)],
@@ -114,7 +126,7 @@ class _ResultPageState extends ConsumerState<ResultPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isLocalFile = File(widget.photoPath).existsSync();
+    final isLocalFile = _isLocalDiskFile(widget.photoPath);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -302,7 +314,7 @@ class _ResultPageState extends ConsumerState<ResultPage> {
             Row(
               children: [
                 Expanded(
-                  flex: 1,
+                  flex: 2,
                   child: AppButton(
                     text: '返回重拍',
                     isPrimary: false,
@@ -312,7 +324,7 @@ class _ResultPageState extends ConsumerState<ResultPage> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  flex: 2,
+                  flex: 3,
                   child: AppButton(
                     text: _isSaved ? '已保存至日记' : '保存成片',
                     icon: _isSaved ? Icons.check_circle_outline : Icons.save_alt_rounded,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,9 +56,20 @@ class AlbumPage extends ConsumerWidget {
     );
   }
 
+  bool _isLocalDiskFile(String path) {
+    if (kIsWeb) return false;
+    if (path.startsWith('http://') ||
+        path.startsWith('https://') ||
+        path.startsWith('blob:') ||
+        path.startsWith('data:')) {
+      return false;
+    }
+    return File(path).existsSync();
+  }
+
   Widget _buildAlbumItem(BuildContext context, WidgetRef ref, PhotoRecord record) {
     final dateStr = DateFormat('yyyy年MM月dd日 HH:mm').format(record.createdAt);
-    final isLocal = File(record.photoPath).existsSync();
+    final isLocal = _isLocalDiskFile(record.photoPath);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -177,7 +189,7 @@ class AlbumPage extends ConsumerWidget {
   }
 
   void _showPhotoPreviewDialog(BuildContext context, PhotoRecord record) {
-    final isLocal = File(record.photoPath).existsSync();
+    final isLocal = _isLocalDiskFile(record.photoPath);
 
     showDialog(
       context: context,

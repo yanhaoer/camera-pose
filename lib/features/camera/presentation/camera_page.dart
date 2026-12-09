@@ -113,6 +113,12 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
     }
 
     if (state == AppLifecycleState.inactive) {
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+          _cameraController = null;
+        });
+      }
       cameraController.dispose();
     } else if (state == AppLifecycleState.resumed) {
       _initCamera();
@@ -563,7 +569,7 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
 
   /// 拍照操作
   Future<void> _takePhoto() async {
-    if (_isTakingPhoto) return;
+    if (_isTakingPhoto || _countdownRemaining > 0) return;
 
     if (_timerSeconds > 0) {
       setState(() => _countdownRemaining = _timerSeconds);
@@ -618,41 +624,49 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
   }
 
   Future<String> _generateSimulatedCapturedPhoto() async {
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/captured_${DateTime.now().millisecondsSinceEpoch}.jpg');
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 1080, 1440));
-    final bgPaint = Paint()..color = const Color(0xFFF4ECE4);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 1080, 1440), bgPaint);
-
-    final softSunPaint = Paint()
-      ..color = const Color(0xFFF9D8BF).withOpacity(0.5)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 120);
-    canvas.drawCircle(const Offset(540, 600), 400, softSunPaint);
-
-    final textPainter = TextPainter(
-      text: const TextSpan(
-        text: '拍得好看 · AI 摄影跟拍记录\nShot with Live Guide View',
-        style: TextStyle(
-          color: Color(0xFF4A4441),
-          fontSize: 36,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-    )..layout(maxWidth: 800);
-    textPainter.paint(canvas, const Offset(140, 700));
-
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(1080, 1440);
-    final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData != null) {
-      await file.writeAsBytes(byteData.buffer.asUint8List());
+    if (kIsWeb) {
+      return _currentReferenceUrl ?? MockData.templates.first.coverUrl;
     }
 
-    return file.path;
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/captured_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 1080, 1440));
+      final bgPaint = Paint()..color = const Color(0xFFF4ECE4);
+      canvas.drawRect(const Rect.fromLTWH(0, 0, 1080, 1440), bgPaint);
+
+      final softSunPaint = Paint()
+        ..color = const Color(0xFFF9D8BF).withOpacity(0.5)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 120);
+      canvas.drawCircle(const Offset(540, 600), 400, softSunPaint);
+
+      final textPainter = TextPainter(
+        text: const TextSpan(
+          text: '拍得好看 · AI 摄影跟拍记录\nShot with Live Guide View',
+          style: TextStyle(
+            color: Color(0xFF4A4441),
+            fontSize: 36,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: 800);
+      textPainter.paint(canvas, const Offset(140, 700));
+
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(1080, 1440);
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData != null) {
+        await file.writeAsBytes(byteData.buffer.asUint8List());
+      }
+
+      return file.path;
+    } catch (_) {
+      return _currentReferenceUrl ?? MockData.templates.first.coverUrl;
+    }
   }
 
   @override
@@ -761,7 +775,7 @@ class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.center_focus_strong_outlined, color: Colors.white, size: 15),
+                            const Icon(Icons.auto_awesome, color: Colors.white, size: 15),
                             const SizedBox(width: 5),
                             Text(
                               _aspectRatioMode == '9:16' ? 'AI 摄影' : 'AI 摄影 · $_aspectRatioMode',
